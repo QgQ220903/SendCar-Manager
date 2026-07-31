@@ -1,4 +1,4 @@
-// Types cho API 1 - Danh sách xe
+// API 1: Danh sách xe
 export interface Vehicle {
   Id: number;
   Plate: string;
@@ -20,13 +20,8 @@ export interface Vehicle {
   EmissionsHour: number;
 }
 
-// Types cho API 2 - Trạng thái GPS
-export interface SensorData {
-  SensorTypeId: number;
-  Value: number;
-}
-
-export interface VehicleStatus {
+// API 3: Lịch sử GPS
+export interface GPSHistoryItem {
   Id: number;
   GpsTime: string;
   SysTime: string;
@@ -35,22 +30,17 @@ export interface VehicleStatus {
   Status: number;
   Speed: number;
   Heading: number;
-  EventId: number;
-  Distance: number;
-  Driver: string;
-  LicenseNo: string;
-  Sensors: SensorData[];
   Address: string;
-  Url: string;
-  ContainerId?: string;
-  ContainerName?: string;
-  ContainerSerial?: string;
+  Distance: number;
+  DriverName: string;
+  LicenseNo: string;
+  Sensors: any[];
+  Plate?: string;
 }
 
-// Response wrapper
 export interface ApiResponse<T> {
   Data: T[];
 }
 
 export type VehiclesResponse = ApiResponse<Vehicle>;
-export type VehicleStatusResponse = ApiResponse<VehicleStatus>;
+export type GPSHistoryResponse = ApiResponse<GPSHistoryItem>;

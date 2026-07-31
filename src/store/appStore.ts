@@ -4,28 +4,41 @@ import { persist } from 'zustand/middleware';
 export type ApiKeyType = 'FENC' | 'POLYTEX';
 
 interface AppState {
+  // API Key
+  selectedApiKey: ApiKeyType;
+  setSelectedApiKey: (key: ApiKeyType) => void;
+  
+  // Sidebar
   sidebarOpen: boolean;
   currentPage: string;
-  selectedApiKey: ApiKeyType;
-  toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
+  toggleSidebar: () => void;
   setCurrentPage: (page: string) => void;
-  setSelectedApiKey: (key: ApiKeyType) => void;
 }
+
+// Lấy API key mặc định từ env
+const getDefaultApiKey = (): ApiKeyType => {
+  const defaultKey = import.meta.env.VITE_API_KEY_DEFAULT;
+  if (defaultKey === 'POLYTEX') return 'POLYTEX';
+  return 'FENC';
+};
 
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
+      // API Key
+      selectedApiKey: getDefaultApiKey(),
+      setSelectedApiKey: (key: ApiKeyType) => set({ selectedApiKey: key }),
+      
+      // Sidebar
       sidebarOpen: true,
-      currentPage: 'dashboard',
-      selectedApiKey: (import.meta.env.VITE_API_KEY_DEFAULT as ApiKeyType) || 'FENC',
+      currentPage: 'gps-history',
+      setSidebarOpen: (open: boolean) => set({ sidebarOpen: open }),
       toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-      setSidebarOpen: (open) => set({ sidebarOpen: open }),
-      setCurrentPage: (page) => set({ currentPage: page }),
-      setSelectedApiKey: (key) => set({ selectedApiKey: key }),
+      setCurrentPage: (page: string) => set({ currentPage: page }),
     }),
     {
-      name: 'app-storage', // lưu vào localStorage
+      name: 'app-storage',
     }
   )
 );

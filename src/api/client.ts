@@ -1,7 +1,6 @@
 import axios from 'axios';
 import { useAppStore } from '../store/appStore';
 
-// Lấy API key theo loại
 const getApiKey = (type: string): string => {
   switch (type) {
     case 'FENC':
@@ -18,9 +17,7 @@ const apiClient = axios.create({
   timeout: 30000,
 });
 
-// Interceptor để thêm apikey vào request
 apiClient.interceptors.request.use((config) => {
-  // Lấy selectedApiKey từ store
   const selectedApiKey = useAppStore.getState().selectedApiKey;
   const apiKey = getApiKey(selectedApiKey);
   
@@ -41,9 +38,3 @@ apiClient.interceptors.response.use(
 );
 
 export default apiClient;
-
-// Export hàm để lấy API key hiện tại (dùng khi cần debug)
-export const getCurrentApiKey = (): string => {
-  const selectedApiKey = useAppStore.getState().selectedApiKey;
-  return getApiKey(selectedApiKey);
-};

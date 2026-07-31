@@ -1,25 +1,14 @@
-// src/components/common/Sidebar.tsx
 import React, { useState } from 'react';
 import { 
   LayoutDashboard, 
   Truck, 
   Navigation,
   FileText,
-  Users, 
-  Wrench, 
   Settings, 
-  LogOut,
   ChevronRight,
   ChevronDown,
-  Calendar,
-  Fuel,
-  Map,
-  MapPin,
-  Building2,
-  AlertTriangle,
-  Thermometer,
-  Camera,
-  Gauge
+  Gauge,
+  MapPin
 } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import Logo from './Logo';
@@ -28,7 +17,6 @@ interface NavItem {
   icon: React.ReactNode;
   label: string;
   path: string;
-  badge?: number;
   children?: NavItem[];
 }
 
@@ -44,58 +32,12 @@ const Sidebar: React.FC = () => {
     );
   };
 
+  // Chỉ giữ các menu cần thiết
   const navItems: NavItem[] = [
     { 
-      icon: <LayoutDashboard className="w-5 h-5" />, 
-      label: 'Dashboard', 
-      path: 'dashboard' 
-    },
-    { 
-      icon: <Truck className="w-5 h-5" />, 
-      label: 'Quản lý xe', 
-      path: 'vehicles' 
-    },
-    { 
-      icon: <Navigation className="w-5 h-5" />, 
-      label: 'Theo dõi xe', 
-      path: 'live-tracking' 
-    },
-    { 
-      icon: <FileText className="w-5 h-5" />, 
-      label: 'Báo cáo', 
-      path: 'reports',
-      children: [
-        { icon: <Gauge className="w-4 h-4" />, label: 'Km hàng ngày', path: 'report-daily' },
-        { icon: <Fuel className="w-4 h-4" />, label: 'Nhiên liệu', path: 'report-fuel' },
-        { icon: <Map className="w-4 h-4" />, label: 'Hành trình', path: 'report-trip' },
-        { icon: <MapPin className="w-4 h-4" />, label: 'Ra vào điểm', path: 'report-point' },
-        { icon: <Building2 className="w-4 h-4" />, label: 'Trạm thu phí', path: 'report-tollgate' },
-        { icon: <Calendar className="w-4 h-4" />, label: 'Dừng đỗ', path: 'report-stop' },
-        { icon: <AlertTriangle className="w-4 h-4" />, label: 'Vi phạm', path: 'report-violation' },
-        { icon: <Thermometer className="w-4 h-4" />, label: 'Nhiệt độ', path: 'report-temperature' },
-      ]
-    },
-    { 
-      icon: <Users className="w-5 h-5" />, 
-      label: 'Tài xế', 
-      path: 'drivers',
-      badge: 12 
-    },
-    { 
-      icon: <Wrench className="w-5 h-5" />, 
-      label: 'Bảo trì', 
-      path: 'maintenance',
-      badge: 3 
-    },
-    { 
-      icon: <Camera className="w-5 h-5" />, 
-      label: 'Hình ảnh', 
-      path: 'images' 
-    },
-    { 
-      icon: <Settings className="w-5 h-5" />, 
-      label: 'Cài đặt', 
-      path: 'settings' 
+      icon: <MapPin size={20} />, 
+      label: 'Lịch sử GPS', 
+      path: 'gps-history' 
     },
   ];
 
@@ -115,11 +57,11 @@ const Sidebar: React.FC = () => {
             }
           }}
           className={`
-            w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg text-sm
+            w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-sm
             transition-all duration-200 text-left
-            ${depth > 0 ? 'pl-10' : ''}
+            ${depth > 0 ? 'pl-9' : ''}
             ${isActive && !hasChildren
-              ? 'bg-[#E8F0FE] text-[#005BAA] font-medium shadow-sm'
+              ? 'bg-gradient-to-r from-[#E8F0FE] to-[#F0F6FF] text-[#005BAA] font-medium shadow-sm border border-[#D9E2EC]/50'
               : isActive && hasChildren
                 ? 'text-[#005BAA] font-medium'
                 : 'text-[#4B5563] hover:bg-[#F6F8FB] hover:text-[#1F2937]'
@@ -128,39 +70,28 @@ const Sidebar: React.FC = () => {
         >
           <div className="flex items-center gap-3 min-w-0">
             <span className={`
-              flex-shrink-0
-              ${isActive ? 'text-[#005BAA]' : 'text-[#9CA3AF]'}
+              flex-shrink-0 transition-colors duration-200
+              ${isActive ? 'text-[#005BAA]' : 'text-[#9CA3AF] group-hover:text-[#4B5563]'}
             `}>
               {item.icon}
             </span>
-            <span className="truncate">{item.label}</span>
+            <span className="truncate text-[15px]">{item.label}</span>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            {item.badge && (
-              <span className={`
-                px-2 py-0.5 text-[10px] font-medium rounded-full
-                ${isActive 
-                  ? 'bg-[#005BAA] text-white' 
-                  : 'bg-[#D9E2EC] text-[#4B5563]'
-                }
-              `}>
-                {item.badge}
-              </span>
-            )}
             {hasChildren && (
-              <span className="text-[#9CA3AF]">
-                {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              <span className="text-[#9CA3AF] transition-transform duration-200">
+                {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
               </span>
             )}
             {isActive && !hasChildren && (
-              <ChevronRight className="w-4 h-4 text-[#005BAA]" />
+              <span className="w-1 h-6 bg-[#005BAA] rounded-full"></span>
             )}
           </div>
         </button>
 
         {/* Children */}
         {hasChildren && isExpanded && (
-          <ul className="mt-0.5 space-y-0.5">
+          <ul className="mt-1 space-y-0.5 border-l-2 border-[#E8F0FE] ml-4 pl-2">
             {item.children!.map(child => renderNavItem(child, depth + 1))}
           </ul>
         )}
@@ -173,31 +104,31 @@ const Sidebar: React.FC = () => {
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/30 backdrop-blur-sm z-40 lg:hidden"
+          className="fixed inset-0 bg-[#0A1628]/40 backdrop-blur-sm z-40 lg:hidden transition-opacity duration-300"
           onClick={() => useAppStore.getState().setSidebarOpen(false)}
         />
       )}
 
       <aside
         className={`
-          fixed top-0 left-0 h-screen w-64 bg-white z-50
+          fixed top-0 left-0 h-screen w-[280px] bg-white z-50
           transition-transform duration-300 ease-in-out
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
           lg:translate-x-0 lg:static lg:z-0
           flex flex-col
-          border-r border-[#D9E2EC]
-          shadow-sm
+          border-r border-[#D9E2EC]/60
+          shadow-[2px_0_12px_rgba(0,0,0,0.04)]
         `}
       >
         {/* Logo Area */}
-        <div className="flex-shrink-0 h-16 flex items-center px-4 border-b border-[#D9E2EC]">
+        <div className="flex-shrink-0 h-[72px] flex items-center px-5 border-b border-[#D9E2EC]/60 bg-gradient-to-r from-white to-[#F8FAFC]">
           <Logo />
         </div>
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto py-4 px-3">
-          <div className="px-3 mb-3">
-            <p className="text-[10px] font-medium text-[#9CA3AF] uppercase tracking-wider">Điều hướng</p>
+          <div className="px-2 mb-3">
+            <p className="text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-[0.08em]">Menu</p>
           </div>
           <ul className="space-y-0.5">
             {navItems.map(item => renderNavItem(item))}
@@ -205,19 +136,16 @@ const Sidebar: React.FC = () => {
         </nav>
 
         {/* Footer */}
-        <div className="flex-shrink-0 p-4 border-t border-[#D9E2EC]">
-          <button
-            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-[#4B5563] hover:bg-[#F6F8FB] hover:text-[#1F2937] transition-colors duration-200"
-          >
-            <LogOut className="w-5 h-5" />
-            <span>Đăng xuất</span>
-          </button>
-          <div className="mt-3 px-4 flex items-center justify-between">
-            <p className="text-[10px] text-[#9CA3AF]">Version 1.0.0</p>
-            <div className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]"></span>
-              <span className="text-[10px] text-[#9CA3AF]">Online</span>
+        <div className="flex-shrink-0 px-5 py-4 border-t border-[#D9E2EC]/60 bg-gradient-to-r from-[#F8FAFC] to-white">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22C55E] opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#22C55E]"></span>
+              </span>
+              <span className="text-[11px] text-[#9CA3AF] font-medium">Sẵn sàng</span>
             </div>
+            <span className="text-[10px] text-[#C5CDD8] font-medium tracking-wider">v1.0</span>
           </div>
         </div>
       </aside>

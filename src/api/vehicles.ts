@@ -1,5 +1,5 @@
 import apiClient from './client';
-import { VehiclesResponse, VehicleStatusResponse } from '../types/vehicle';
+import { VehiclesResponse, GPSHistoryResponse } from '../types/vehicle';
 
 export const vehiclesApi = {
   // API 1: Lấy danh sách xe
@@ -8,18 +8,10 @@ export const vehiclesApi = {
     return response.data;
   },
 
-  // API 2a: Lấy trạng thái GPS của xe (theo plate)
-  getVehicleStatus: async (plate: string): Promise<VehicleStatusResponse> => {
-    const response = await apiClient.get<VehicleStatusResponse>('/GetVehicleStatus', {
-      params: { plate }
-    });
-    return response.data;
-  },
-
-  // API 2b: Lấy trạng thái GPS của xe (theo id) - RECOMMENDED
-  getVehicleStatusById: async (id: number): Promise<VehicleStatusResponse> => {
-    const response = await apiClient.get<VehicleStatusResponse>('/getvehiclestatuses', {
-      params: { id, ticks: 0 }
+  // API 3: Lịch sử GPS (theo id)
+  getVehicleHistory: async (id: number, from: string, to: string): Promise<GPSHistoryResponse> => {
+    const response = await apiClient.get<GPSHistoryResponse>('/getvehiclehistory', {
+      params: { id, from, to }
     });
     return response.data;
   },
