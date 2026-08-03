@@ -37,18 +37,17 @@ const Header: React.FC = () => {
   const handleApiKeyChange = (key: ApiKeyType) => {
     setSelectedApiKey(key);
     setShowDropdown(false);
-    // Reload để áp dụng API key mới
     window.location.reload();
   };
 
   return (
-    <header className="bg-white border-b border-[#D9E2EC] h-14 flex items-center px-4 md:px-6 sticky top-0 z-30">
-      {/* Logo */}
-      <div className="flex items-center gap-2.5">
+    <header className="bg-white border-b border-[#D9E2EC] h-16 flex items-center px-4 md:px-6 sticky top-0 z-30">
+      {/* Logo - To hơn */}
+      <div className="flex items-center gap-3">
         <Logo variant="icon" />
         <div className="hidden sm:block">
-          <span className="text-sm font-semibold text-[#0A1628]">SendCar</span>
-          <span className="text-sm font-light text-[#9CA3AF] ml-1">Manager</span>
+          <span className="text-xl font-bold text-[#0A1628]">SendCar</span>
+          <span className="text-xl font-light text-[#9CA3AF] ml-1">Manager</span>
         </div>
       </div>
 
@@ -72,7 +71,7 @@ const Header: React.FC = () => {
                 className="fixed inset-0 z-40" 
                 onClick={() => setShowDropdown(false)} 
               />
-              <div className="absolute right-0 top-full mt-1.5 w-44 bg-white rounded-xl border border-[#D9E2EC] shadow-lg z-50 overflow-hidden">
+              <div className="absolute right-0 top-full mt-1.5 w-44 bg-white rounded-xl border border-[#D9E2EC] shadow-lg z-50 overflow-hidden animate-fade-in">
                 {apiKeyOptions.map((option) => (
                   <button
                     key={option.value}

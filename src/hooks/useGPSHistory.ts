@@ -10,7 +10,7 @@ interface GPSQueryConfig {
   year: number;
 }
 
-export const useGPSHistory = (configs: GPSQueryConfig[]) => {
+export const useGPSHistory = (configs: GPSQueryConfig[], shouldFetch: boolean = false) => {
   const { selectedApiKey } = useAppStore();
 
   return useQuery<GPSHistoryItem[]>({
@@ -37,7 +37,7 @@ export const useGPSHistory = (configs: GPSQueryConfig[]) => {
       allResults.sort((a, b) => new Date(a.GpsTime).getTime() - new Date(b.GpsTime).getTime());
       return allResults;
     },
-    enabled: configs.length > 0 && configs.some(c => c.days.length > 0),
+    enabled: shouldFetch && configs.length > 0 && configs.some(c => c.days.length > 0),
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
   });

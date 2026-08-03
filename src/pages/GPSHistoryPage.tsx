@@ -1,9 +1,9 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useVehicles } from '../hooks/useVehicles';
 import { useGPSHistory } from '../hooks/useGPSHistory';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import * as XLSX from 'xlsx';
 import { 
-  Calendar, 
   Truck, 
   FileSpreadsheet,
   X,
@@ -12,10 +12,11 @@ import {
   MapPin,
   Clock,
   AlertCircle,
-  Search,
   ChevronLeft,
   ChevronRight,
-  Loader2
+  Loader2,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { formatDateTime } from '../utils/format';
 import { exportGPSHistory } from '../utils/exportExcel';
@@ -72,11 +73,9 @@ const groupGPSByAddress = (items: any[]): GroupedGPSItem[] => {
       currentGroup.address === address && 
       currentGroup.plate === plate
     ) {
-      // Cùng địa chỉ và cùng xe -> gộp lại
       currentGroup.endTime = item.GpsTime;
       currentGroup.count += 1;
     } else {
-      // Địa chỉ khác hoặc xe khác -> lưu group cũ và tạo group mới
       groups.push({ ...currentGroup });
       currentGroup = {
         startTime: item.GpsTime,
@@ -121,10 +120,12 @@ const VehicleDaySelector: React.FC<{
   daysInMonth: number[];
   month: number;
   year: number;
-}> = ({ vehicle, selectedDays, onDaysChange, onRemove, index, daysInMonth, month, year }) => {
+  isLoading?: boolean;
+}> = ({ vehicle, selectedDays, onDaysChange, onRemove, index, daysInMonth, month, year, isLoading }) => {
   const [showDayPicker, setShowDayPicker] = useState(false);
 
   const toggleDay = (day: number) => {
+    if (isLoading) return;
     if (selectedDays.includes(day)) {
       onDaysChange(selectedDays.filter(d => d !== day));
     } else {
@@ -147,14 +148,16 @@ const VehicleDaySelector: React.FC<{
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setShowDayPicker(!showDayPicker)}
-            className="text-xs text-[#005BAA] hover:text-[#004A88] transition-colors px-2 py-1 rounded hover:bg-[#E8F0FE]"
+            onClick={() => !isLoading && setShowDayPicker(!showDayPicker)}
+            disabled={isLoading}
+            className="text-xs text-[#005BAA] hover:text-[#004A88] transition-colors px-2 py-1 rounded hover:bg-[#E8F0FE] disabled:opacity-50"
           >
             {selectedDays.length > 0 ? `${selectedDays.length} ngày` : 'Chọn ngày'}
           </button>
           <button
-            onClick={onRemove}
-            className="p-1 rounded hover:bg-red-50 text-[#9CA3AF] hover:text-[#EF4444] transition-colors"
+            onClick={() => !isLoading && onRemove()}
+            disabled={isLoading}
+            className="p-1 rounded hover:bg-red-50 text-[#9CA3AF] hover:text-[#EF4444] transition-colors disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -170,8 +173,9 @@ const VehicleDaySelector: React.FC<{
             >
               {day}
               <button 
-                onClick={() => toggleDay(day)}
-                className="hover:text-[#EF4444] transition-colors"
+                onClick={() => !isLoading && toggleDay(day)}
+                disabled={isLoading}
+                className="hover:text-[#EF4444] transition-colors disabled:opacity-50"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -180,7 +184,7 @@ const VehicleDaySelector: React.FC<{
         </div>
       )}
 
-      {showDayPicker && (
+      {showDayPicker && !isLoading && (
         <div className="mt-2 p-3 border border-[#D9E2EC] rounded-lg bg-[#F8FAFC]">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-[#4B5563]">
@@ -252,6 +256,8 @@ const GPSHistoryPage: React.FC = () => {
   const [hasSearched, setHasSearched] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
+  const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
+  const [shouldFetch, setShouldFetch] = useState(false); // ✅ Thêm state
   const itemsPerPage = 30;
 
   const vehicles = vehiclesData?.Data || [];
@@ -266,10 +272,49 @@ const GPSHistoryPage: React.FC = () => {
     }));
   }, [configs, month, year]);
 
-  const { data: gpsData, isLoading: isLoadingGPS, refetch } = useGPSHistory(gpsConfigs);
+  // ✅ Thêm shouldFetch vào hook
+  const { data: gpsData, isLoading: isLoadingGPS, refetch } = useGPSHistory(gpsConfigs, shouldFetch);
+
+  // Group data by date và gom nhóm
+  const groupedData = useMemo(() => {
+    if (!gpsData) return {};
+    const groups: Record<string, GroupedGPSItem[]> = {};
+    
+    const dateGroups: Record<string, any[]> = {};
+    gpsData.forEach(item => {
+      const dateKey = item.GpsTime?.split('T')[0] || 'unknown';
+      if (!dateGroups[dateKey]) {
+        dateGroups[dateKey] = [];
+      }
+      dateGroups[dateKey].push(item);
+    });
+
+    Object.keys(dateGroups).forEach(dateKey => {
+      groups[dateKey] = groupGPSByAddress(dateGroups[dateKey]);
+    });
+
+    return groups;
+  }, [gpsData]);
+
+  const sortedDates = useMemo(() => {
+    return Object.keys(groupedData).sort((a, b) => a.localeCompare(b));
+  }, [groupedData]);
+
+  // Mở ngày đầu tiên mặc định
+  useEffect(() => {
+    if (sortedDates.length > 0 && expandedDays.size === 0) {
+      setExpandedDays(new Set([sortedDates[0]]));
+    }
+  }, [sortedDates]);
+
+  // ✅ Reset shouldFetch khi configs thay đổi (user đang chọn xe/ngày)
+  useEffect(() => {
+    setShouldFetch(false);
+  }, [configs]);
 
   // Handlers
   const handleAddVehicle = () => {
+    if (isLoading) return;
     if (!tempVehicleId) return;
     if (configs.some(c => c.vehicleId === tempVehicleId)) {
       alert('Xe này đã được thêm!');
@@ -281,16 +326,20 @@ const GPSHistoryPage: React.FC = () => {
   };
 
   const handleRemoveVehicle = (vehicleId: number) => {
+    if (isLoading) return;
     setConfigs(prev => prev.filter(c => c.vehicleId !== vehicleId));
   };
 
   const handleUpdateDays = (vehicleId: number, days: number[]) => {
+    if (isLoading) return;
     setConfigs(prev =>
       prev.map(c => c.vehicleId === vehicleId ? { ...c, days } : c)
     );
   };
 
   const handleSearch = async () => {
+    if (isLoading) return;
+    
     if (configs.length === 0) {
       alert('Vui lòng thêm ít nhất 1 xe!');
       return;
@@ -304,6 +353,8 @@ const GPSHistoryPage: React.FC = () => {
     setIsLoading(true);
     setCurrentPage(1);
     setHasSearched(true);
+    setExpandedDays(new Set());
+    setShouldFetch(true); // ✅ Bật flag để cho phép fetch
     
     try {
       await refetch();
@@ -317,7 +368,71 @@ const GPSHistoryPage: React.FC = () => {
       alert('Không có dữ liệu để xuất!');
       return;
     }
-    exportGPSHistory(gpsData, vehicles);
+    
+    // Xuất TOÀN BỘ dữ liệu đã được gom nhóm
+    const exportData: any[] = [];
+    
+    Object.keys(groupedData).sort((a, b) => a.localeCompare(b)).forEach(dateKey => {
+      const groups = groupedData[dateKey] || [];
+      const dateDisplay = new Date(dateKey).toLocaleDateString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+      
+      groups.forEach(group => {
+        exportData.push({
+          'Ngày': dateDisplay,
+          'Xe': group.plate,
+          'Từ': group.startTime ? new Date(group.startTime).toLocaleString('vi-VN', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false,
+          }) : '---',
+          'Đến': group.endTime ? new Date(group.endTime).toLocaleString('vi-VN', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false,
+          }) : '---',
+          'Địa chỉ': group.address,
+          'Số điểm': group.count,
+        });
+      });
+    });
+
+    exportData.sort((a, b) => {
+      if (a['Ngày'] !== b['Ngày']) return a['Ngày'].localeCompare(b['Ngày']);
+      return a['Xe'].localeCompare(b['Xe']);
+    });
+
+    if (exportData.length === 0) {
+      alert('Không có dữ liệu để xuất!');
+      return;
+    }
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(exportData);
+
+    ws['!cols'] = [
+      { wch: 14 }, // Ngày
+      { wch: 16 }, // Xe
+      { wch: 22 }, // Từ
+      { wch: 22 }, // Đến
+      { wch: 50 }, // Địa chỉ
+      { wch: 12 }, // Số điểm
+    ];
+
+    XLSX.utils.book_append_sheet(wb, ws, 'GPS Data');
+    const fileName = `GPS_Data_${year}_${String(month).padStart(2, '0')}_${new Date().toISOString().split('T')[0]}.xlsx`;
+    XLSX.writeFile(wb, fileName);
   };
 
   // Lọc xe chưa được chọn
@@ -332,33 +447,6 @@ const GPSHistoryPage: React.FC = () => {
 
   const totalVehicles = configs.length;
 
-  // Group data by date và gom nhóm
-  const groupedData = useMemo(() => {
-    if (!gpsData) return {};
-    const groups: Record<string, GroupedGPSItem[]> = {};
-    
-    // Gom nhóm theo ngày
-    const dateGroups: Record<string, any[]> = {};
-    gpsData.forEach(item => {
-      const dateKey = item.GpsTime?.split('T')[0] || 'unknown';
-      if (!dateGroups[dateKey]) {
-        dateGroups[dateKey] = [];
-      }
-      dateGroups[dateKey].push(item);
-    });
-
-    // Gom nhóm theo địa chỉ cho từng ngày
-    Object.keys(dateGroups).forEach(dateKey => {
-      groups[dateKey] = groupGPSByAddress(dateGroups[dateKey]);
-    });
-
-    return groups;
-  }, [gpsData]);
-
-  const sortedDates = useMemo(() => {
-    return Object.keys(groupedData).sort((a, b) => a.localeCompare(b));
-  }, [groupedData]);
-
   // Pagination
   const paginatedDates = useMemo(() => {
     const start = (currentPage - 1) * itemsPerPage;
@@ -368,10 +456,20 @@ const GPSHistoryPage: React.FC = () => {
 
   const totalPages = Math.ceil(sortedDates.length / itemsPerPage);
 
-  // Check if data is loading
+  const toggleDay = (dateKey: string) => {
+    setExpandedDays(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(dateKey)) {
+        newSet.delete(dateKey);
+      } else {
+        newSet.add(dateKey);
+      }
+      return newSet;
+    });
+  };
+
   const isDataLoading = isLoading || isLoadingGPS;
 
-  // Tính tổng số điểm gốc
   const totalRawPoints = gpsData?.length || 0;
   const totalGroupedPoints = useMemo(() => {
     let count = 0;
@@ -473,6 +571,7 @@ const GPSHistoryPage: React.FC = () => {
                 daysInMonth={daysInMonth}
                 month={month}
                 year={year}
+                isLoading={isDataLoading}
               />
             );
           })}
@@ -535,7 +634,10 @@ const GPSHistoryPage: React.FC = () => {
         {configs.length > 0 && !isDataLoading && (
           <div className="mt-4 pt-4 border-t border-[#D9E2EC]">
             <button
-              onClick={() => setConfigs([])}
+              onClick={() => {
+                if (isDataLoading) return;
+                setConfigs([]);
+              }}
               className="flex items-center gap-2 px-4 py-2 text-sm text-[#EF4444] hover:bg-red-50 rounded-lg transition-colors"
             >
               <Trash2 className="w-4 h-4" />
@@ -576,11 +678,12 @@ const GPSHistoryPage: React.FC = () => {
             </div>
           )}
 
-          {/* Data Display - Grouped */}
+          {/* Data Display - Grouped với Collapsible */}
           {gpsData && gpsData.length > 0 ? (
-            <div className="space-y-6">
+            <div className="space-y-4">
               {paginatedDates.map((dateKey) => {
                 const groups = groupedData[dateKey] || [];
+                const isExpanded = expandedDays.has(dateKey);
                 const dateObj = new Date(dateKey);
                 const dateDisplay = dateObj.toLocaleDateString('vi-VN', {
                   day: '2-digit',
@@ -590,123 +693,138 @@ const GPSHistoryPage: React.FC = () => {
                 const dayOfWeek = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'][dateObj.getDay()];
                 const isWeekend = dateObj.getDay() === 0 || dateObj.getDay() === 6;
 
+                const totalPoints = groups.reduce((sum, g) => sum + g.count, 0);
+                const uniquePlates = new Set(groups.map(g => g.plate)).size;
+
                 return (
                   <div key={dateKey} className="bg-white rounded-xl border border-[#D9E2EC] overflow-hidden shadow-sm">
-                    {/* Date Header */}
-                    <div className={`px-5 py-3 border-b border-[#D9E2EC] ${isWeekend ? 'bg-[#FEF2F2]' : 'bg-[#F8FAFC]'}`}>
-                      <div className="flex items-center gap-4">
-                        <span className={`text-base font-semibold ${isWeekend ? 'text-[#EF4444]' : 'text-[#1F2937]'}`}>
-                          {dateDisplay}
-                        </span>
-                        <span className={`text-sm ${isWeekend ? 'text-[#EF4444]' : 'text-[#9CA3AF]'}`}>
-                          {dayOfWeek}
-                        </span>
-                        <span className="text-sm text-[#9CA3AF]">
-                          {groups.length} nhóm
-                        </span>
-                        <span className="text-xs px-2 py-0.5 bg-[#E8F0FE] text-[#005BAA] rounded-full">
-                          {new Set(groups.map(g => g.plate)).size} xe
-                        </span>
+                    {/* Date Header - Click để toggle */}
+                    <div 
+                      className={`px-5 py-3 border-b border-[#D9E2EC] cursor-pointer hover:bg-[#F6F8FB] transition-colors ${
+                        isWeekend ? 'bg-[#FEF2F2]' : 'bg-[#F8FAFC]'
+                      }`}
+                      onClick={() => toggleDay(dateKey)}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <span className={`text-base font-semibold ${isWeekend ? 'text-[#EF4444]' : 'text-[#1F2937]'}`}>
+                            {dateDisplay}
+                          </span>
+                          <span className={`text-sm ${isWeekend ? 'text-[#EF4444]' : 'text-[#9CA3AF]'}`}>
+                            {dayOfWeek}
+                          </span>
+                          <span className="text-sm text-[#9CA3AF]">
+                            {groups.length} nhóm · {totalPoints} điểm
+                          </span>
+                          <span className="text-xs px-2 py-0.5 bg-[#E8F0FE] text-[#005BAA] rounded-full">
+                            {uniquePlates} xe
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm text-[#9CA3AF]">
+                          {isExpanded ? 'Thu gọn' : 'Mở rộng'}
+                          {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                        </div>
                       </div>
                     </div>
 
-                    {/* Data Rows */}
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className="bg-[#F8FAFC] border-b border-[#D9E2EC]">
-                            <th className="py-2 px-5 text-left text-xs font-medium text-[#4B5563] uppercase tracking-wider">
-                              Xe
-                            </th>
-                            <th className="py-2 px-5 text-left text-xs font-medium text-[#4B5563] uppercase tracking-wider">
-                              Từ
-                            </th>
-                            <th className="py-2 px-5 text-left text-xs font-medium text-[#4B5563] uppercase tracking-wider">
-                              Đến
-                            </th>
-                            <th className="py-2 px-5 text-left text-xs font-medium text-[#4B5563] uppercase tracking-wider">
-                              Thời gian
-                            </th>
-                            <th className="py-2 px-5 text-left text-xs font-medium text-[#4B5563] uppercase tracking-wider">
-                              Địa chỉ
-                            </th>
-                            <th className="py-2 px-5 text-center text-xs font-medium text-[#4B5563] uppercase tracking-wider">
-                              Số điểm
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F6F8FB]">
-                          {groups.map((group, index) => {
-                            const startStr = group.startTime 
-                              ? new Date(group.startTime).toLocaleString('vi-VN', {
-                                  day: '2-digit',
-                                  month: '2-digit',
-                                  year: 'numeric',
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                  second: '2-digit',
-                                  hour12: false,
-                                })
-                              : '---';
-                            
-                            const endStr = group.endTime 
-                              ? new Date(group.endTime).toLocaleString('vi-VN', {
-                                  day: '2-digit',
-                                  month: '2-digit',
-                                  year: 'numeric',
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                  second: '2-digit',
-                                  hour12: false,
-                                })
-                              : '---';
+                    {/* Data Rows - Chỉ hiển thị khi expanded */}
+                    {isExpanded && (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="bg-[#F8FAFC] border-b border-[#D9E2EC]">
+                              <th className="py-2 px-5 text-left text-xs font-medium text-[#4B5563] uppercase tracking-wider">
+                                Xe
+                              </th>
+                              <th className="py-2 px-5 text-left text-xs font-medium text-[#4B5563] uppercase tracking-wider">
+                                Từ
+                              </th>
+                              <th className="py-2 px-5 text-left text-xs font-medium text-[#4B5563] uppercase tracking-wider">
+                                Đến
+                              </th>
+                              <th className="py-2 px-5 text-left text-xs font-medium text-[#4B5563] uppercase tracking-wider">
+                                Thời gian
+                              </th>
+                              <th className="py-2 px-5 text-left text-xs font-medium text-[#4B5563] uppercase tracking-wider">
+                                Địa chỉ
+                              </th>
+                              <th className="py-2 px-5 text-center text-xs font-medium text-[#4B5563] uppercase tracking-wider">
+                                Số điểm
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#F6F8FB]">
+                            {groups.map((group, index) => {
+                              const startStr = group.startTime 
+                                ? new Date(group.startTime).toLocaleString('vi-VN', {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    second: '2-digit',
+                                    hour12: false,
+                                  })
+                                : '---';
+                              
+                              const endStr = group.endTime 
+                                ? new Date(group.endTime).toLocaleString('vi-VN', {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    second: '2-digit',
+                                    hour12: false,
+                                  })
+                                : '---';
 
-                            // Tính khoảng thời gian
-                            let duration = '';
-                            if (group.startTime && group.endTime) {
-                              const start = new Date(group.startTime).getTime();
-                              const end = new Date(group.endTime).getTime();
-                              const diff = Math.floor((end - start) / 1000); // giây
-                              if (diff > 0) {
-                                const h = Math.floor(diff / 3600);
-                                const m = Math.floor((diff % 3600) / 60);
-                                const s = diff % 60;
-                                duration = h > 0 ? `${h}h${m}m${s}s` : `${m}m${s}s`;
-                              } else {
-                                duration = '< 1s';
+                              let duration = '';
+                              if (group.startTime && group.endTime) {
+                                const start = new Date(group.startTime).getTime();
+                                const end = new Date(group.endTime).getTime();
+                                const diff = Math.floor((end - start) / 1000);
+                                if (diff > 0) {
+                                  const h = Math.floor(diff / 3600);
+                                  const m = Math.floor((diff % 3600) / 60);
+                                  const s = diff % 60;
+                                  duration = h > 0 ? `${h}h${m}m${s}s` : `${m}m${s}s`;
+                                } else {
+                                  duration = '< 1s';
+                                }
                               }
-                            }
 
-                            return (
-                              <tr key={`${group.plate}-${group.startTime}-${index}`} className="hover:bg-[#F8FAFC] transition-colors">
-                                <td className="py-2.5 px-5 font-medium text-[#1F2937]">
-                                  {group.plate}
-                                </td>
-                                <td className="py-2.5 px-5 text-[#4B5563] font-mono text-xs whitespace-nowrap">
-                                  {startStr}
-                                </td>
-                                <td className="py-2.5 px-5 text-[#4B5563] font-mono text-xs whitespace-nowrap">
-                                  {endStr}
-                                </td>
-                                <td className="py-2.5 px-5 text-[#4B5563] font-mono text-xs whitespace-nowrap">
-                                  {duration}
-                                </td>
-                                <td className="py-2.5 px-5 text-[#4B5563]">
-                                  <div className="truncate max-w-sm" title={group.address}>
-                                    {group.address}
-                                  </div>
-                                </td>
-                                <td className="py-2.5 px-5 text-center text-[#4B5563]">
-                                  <span className="inline-flex items-center justify-center px-2 py-0.5 bg-[#F6F8FB] rounded-full text-xs">
-                                    {group.count}
-                                  </span>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                              return (
+                                <tr key={`${group.plate}-${group.startTime}-${index}`} className="hover:bg-[#F8FAFC] transition-colors">
+                                  <td className="py-2.5 px-5 font-medium text-[#1F2937]">
+                                    {group.plate}
+                                  </td>
+                                  <td className="py-2.5 px-5 text-[#4B5563] font-mono text-xs whitespace-nowrap">
+                                    {startStr}
+                                  </td>
+                                  <td className="py-2.5 px-5 text-[#4B5563] font-mono text-xs whitespace-nowrap">
+                                    {endStr}
+                                  </td>
+                                  <td className="py-2.5 px-5 text-[#4B5563] font-mono text-xs whitespace-nowrap">
+                                    {duration}
+                                  </td>
+                                  <td className="py-2.5 px-5 text-[#4B5563]">
+                                    <div className="truncate max-w-sm" title={group.address}>
+                                      {group.address}
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-5 text-center text-[#4B5563]">
+                                    <span className="inline-flex items-center justify-center px-2 py-0.5 bg-[#F6F8FB] rounded-full text-xs">
+                                      {group.count}
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </div>
                 );
               })}
