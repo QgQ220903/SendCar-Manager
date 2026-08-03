@@ -12,8 +12,8 @@ export const useVehicleStatus = (vehicleId: number | null) => {
       return vehiclesApi.getVehicleStatus(vehicleId);
     },
     enabled: !!vehicleId,
-    staleTime: 30 * 1000, // 30 giây
-    refetchInterval: 30000, // Tự động refresh mỗi 30 giây
+    staleTime: 30 * 1000,
+    refetchInterval: 30000,
     retry: 1,
   });
 };
